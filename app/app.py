@@ -5,8 +5,7 @@ import html
 from ingestion import load_pdfs
 from chunking import create_chunks
 from embeddings import create_vector_database
-from search import search_documents
-from generator import generate_answer
+from agentic_rag import run_agentic_rag
 
 
 # =========================================================
@@ -32,6 +31,9 @@ if "answer" not in st.session_state:
 
 if "sources" not in st.session_state:
     st.session_state.sources = []
+
+if "agent_trace" not in st.session_state:
+    st.session_state.agent_trace = []
 
 
 # =========================================================
@@ -403,39 +405,13 @@ if st.button(
 
     else:
 
-        with st.spinner("Searching your documents..."):
+        with st.spinner("Agent is retrieving, grading and preparing an answer..."):
 
-            results = search_documents(
-                question,
-                top_k=5
-            )
+            result = run_agentic_rag(question)
 
-            documents = results["documents"][0]
-            metadatas = results["metadatas"][0]
-
-            context_parts = []
-
-            for document, metadata in zip(
-                documents,
-                metadatas
-            ):
-
-                context_parts.append(
-                    f"Source: {metadata['filename']}\n"
-                    f"{document}"
-                )
-
-            context = "\n\n---\n\n".join(
-                context_parts
-            )
-
-            answer = generate_answer(
-                question,
-                context
-            )
-
-            st.session_state.answer = answer
-            st.session_state.sources = metadatas
+            st.session_state.answer = result["answer"]
+            st.session_state.sources = result["sources"]
+            st.session_state.agent_trace = result["trace"]
 
 
 # =========================================================
@@ -467,22 +443,23 @@ if st.session_state.answer:
         unsafe_allow_html=True
     )
 
-    shown = set()
-
     for source in st.session_state.sources:
 
-        filename = source["filename"]
+        filename = html.escape(source.get("filename", "Unknown document"))
+        page = source.get("page")
+        distance = source.get("distance")
+        detail = f" • page {page}" if page is not None else ""
+        score = f" • distance {distance:.3f}" if distance is not None else ""
 
-        if filename not in shown:
+        st.markdown(
+            f'<div class="source">📄 {filename}{detail}{score}</div>',
+            unsafe_allow_html=True
+        )
 
-            safe_filename = html.escape(filename)
-
-            st.markdown(
-                f'<div class="source">📄 {safe_filename}</div>',
-                unsafe_allow_html=True
-            )
-
-            shown.add(filename)
+    if st.session_state.agent_trace:
+        with st.expander("🧭 Agent execution trace"):
+            for step_number, step in enumerate(st.session_state.agent_trace, start=1):
+                st.write(f"{step_number}. {step}")
 
 
 # =========================================================

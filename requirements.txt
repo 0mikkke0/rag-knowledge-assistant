@@ -1,0 +1,8 @@
+streamlit
+pypdf
+langchain-text-splitters
+sentence-transformers
+chromadb
+requests
+langgraph
+pytest
