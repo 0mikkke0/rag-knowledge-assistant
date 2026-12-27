@@ -4,8 +4,12 @@ from typing import Any, TypedDict
 
 from langgraph.graph import END, StateGraph
 
-from generator import generate_answer
-from search import search_documents
+try:  # Streamlit runs app.py with the app/ directory on sys.path.
+    from generator import generate_answer
+    from search import search_documents
+except ModuleNotFoundError:  # Also support imports such as app.agentic_rag in tests.
+    from .generator import generate_answer
+    from .search import search_documents
 
 
 # Chroma cosine distances are commonly in [0, 2] for normalized embeddings.
